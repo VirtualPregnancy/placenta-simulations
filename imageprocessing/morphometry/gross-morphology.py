@@ -201,12 +201,12 @@ def process_file(seg, spacing, export_directory, smoothing_radius = 2, smoothing
 
     ccmp_villae = sitk.ConnectedComponent(seg)
     ccmp_intervillae = sitk.ConnectedComponent(seg == 0)
-    results["Villous CCMP"] = sitk.GetArrayViewFromImage(ccmp_villae).max()
-    results["Intervillous CCMP"] = sitk.GetArrayViewFromImage(ccmp_intervillae).max()
+    results["Foreground CCMP"] = sitk.GetArrayViewFromImage(ccmp_villae).max()
+    results["background CCMP"] = sitk.GetArrayViewFromImage(ccmp_intervillae).max()
 
     results['Area'] = surface_area(seg)
     results['Volume'] = np.sum(sitk.GetArrayFromImage(seg).flatten()) * spacing ** 3
-    results['Porosity'] = results['Volume'] / (seg.GetNumberOfPixels() * spacing ** 3)
+    results['Foreground volume fraction'] = results['Volume'] / (seg.GetNumberOfPixels() * spacing ** 3)
 
     seg_arr = sitk.GetArrayFromImage(seg > 0)
     skel = sk.morphology.skeletonize_3d(seg_arr)

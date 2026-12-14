@@ -1,8 +1,8 @@
-Villous CCMP: 1
-Intervillous CCMP: 1
+Foreground CCMP: 1
+background CCMP: 1
 Area: 1913224.9600000004
 Volume: 4771387.904000001
-Porosity: 0.010822886252251349
+Foreground volume fraction: 0.010822886252251349
 max radius: 23.75177688598633
 mean radius: 4.194707461208788
 median radius: 3.576589965820313
