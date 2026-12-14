@@ -7,6 +7,12 @@ from scipy.stats import variation
 import copy
 import skimage as sk
 import os
+import placentagen as pg
+from matplotlib import pyplot as plt
+
+# FILE I/O parameters
+file_path = os.getcwd() + r'/input/F8-segment.nii.gz' #Path to input file
+spacing = [0.8,]*3 #The value in the square brackets is the pixel spacing (isotropic in this example)
 
 def binary_fractal_window_series(img, window_sizes):
     fractal_dim_series = []
@@ -156,7 +162,7 @@ def get_node_degree_set(graph, degreeValue):
     return degree_node_set
 # for sample, case, resolution in zip(samples, cases, resolutions):
 
-def process_file(seg, spacing, smoothing_radius = 2, smoothing = False, downsample_radius = None, ):
+def process_file(seg, spacing, export_directory, smoothing_radius = 2, smoothing = False, downsample_radius = None, ):
 
     print(f"Processing with smoothing: {smoothing}, downsampling: {downsample_radius!=None}, sample spacing: {spacing}")
 
@@ -195,17 +201,18 @@ def process_file(seg, spacing, smoothing_radius = 2, smoothing = False, downsamp
 
     ccmp_villae = sitk.ConnectedComponent(seg)
     ccmp_intervillae = sitk.ConnectedComponent(seg == 0)
-    results["Villous CCMP"] = sitk.GetArrayViewFromImage(ccmp_villae).max()
-    results["Intervillous CCMP"] = sitk.GetArrayViewFromImage(ccmp_intervillae).max()
+    results["Foreground CCMP"] = sitk.GetArrayViewFromImage(ccmp_villae).max()
+    results["background CCMP"] = sitk.GetArrayViewFromImage(ccmp_intervillae).max()
 
     results['Area'] = surface_area(seg)
     results['Volume'] = np.sum(sitk.GetArrayFromImage(seg).flatten()) * spacing ** 3
-    results['Porosity'] = results['Volume'] / (seg.GetNumberOfPixels() * spacing ** 3)
+    results['Foreground volume fraction'] = results['Volume'] / (seg.GetNumberOfPixels() * spacing ** 3)
 
     seg_arr = sitk.GetArrayFromImage(seg > 0)
     skel = sk.morphology.skeletonize_3d(seg_arr)
 
     # %% convert Skeleton to graph
+    
 
     print('Creating graph from skeleton')
     dimensions = 3
@@ -213,8 +220,21 @@ def process_file(seg, spacing, smoothing_radius = 2, smoothing = False, downsamp
     coordinates = np.array(coordinates).astype(int)
     if coordinates.shape[1] > 3:
         coordinates = coordinates.T
-
-    # coordinates = np.vstack([x for x in coordinates]).T
+    elems,nodes, nodal_degrees = pg.create_graph_structure(pixel_graph, coordinates, 3,'arteries',f'{export_directory}/tree')
+    print('Creating Euclidean signed distance imaging')
+    distance = sitk.SignedMaurerDistanceMapImageFilter()
+    distance.InsideIsPositiveOn()
+    distance.SquaredDistanceOff()
+    distance_img = distance.Execute(seg)
+    print("Creating an initial Euclid distance based radius for each element in the graph")
+    euclid_radii = pg.find_radius_euclidean(distance_img, elems,nodes)
+    euclid_radii = euclid_radii[euclid_radii > 0]
+    euclid_radii = euclid_radii*spacing
+    results['max radius']=np.max(euclid_radii)
+    results['mean radius']=np.mean(euclid_radii)
+    results['median radius']=np.median(euclid_radii)
+    results['min radius']=np.min(euclid_radii)
+    
     # deleting the skeleton from memory, again in case we are dealing with large datasets that take up heaps of memory
     del skel
 
@@ -245,20 +265,31 @@ def process_file(seg, spacing, smoothing_radius = 2, smoothing = False, downsamp
 
     results["Lacunarity"] = sum(lacunarity_value)/len(grid_spacings)
 
-    return results
+    return results, euclid_radii
 
 if __name__ == '__main__':
-    # FILE I/O parameters
-    file_path = os.getcwd() + r'\input\67_10562_seg.nii.gz'
-    spacing = [0.8,]*3
+
+    
+    export_directory = 'output'
+    if not os.path.exists(export_directory):
+        os.makedirs(export_directory)
 
     input_img = sitk.ReadImage(file_path)
     input_img = input_img > 0
 
-    output = process_file(input_img, spacing)
-    with open(os.getcwd() + r'\output\output.txt', 'w') as f:
+    output, euclid_radii = process_file(input_img,spacing,export_directory)
+    with open(os.getcwd() + f'/{export_directory}/output.txt', 'w') as f:
         for key in output.keys():
             f.write(f"{key}: {output[key]}\n")
             print(f"{key}: {output[key]}")
         print(f"Surface area to volume ratio: {output['Area']/output['Volume']}")
     print('Morphological processing complete')
+    
+
+    plt.rcParams.update({'font.size': 14}) # Sets a global default font size of 12
+
+    plt.hist(euclid_radii)
+    plt.xlabel('Radius')
+    plt.ylabel('Count')
+    plt.show()
+
