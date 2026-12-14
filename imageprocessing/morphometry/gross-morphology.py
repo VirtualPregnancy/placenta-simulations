@@ -249,7 +249,7 @@ def process_file(seg, spacing, smoothing_radius = 2, smoothing = False, downsamp
 
 if __name__ == '__main__':
     # FILE I/O parameters
-    file_path = os.getcwd() + r'\input\67_10562_seg.nii.gz'
+    file_path = os.getcwd() + r'/input/F8-segment.nii.gz'
     spacing = [0.8,]*3
 
     input_img = sitk.ReadImage(file_path)

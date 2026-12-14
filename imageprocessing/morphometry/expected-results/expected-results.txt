@@ -1,10 +1,12 @@
 Villous CCMP: 1
-Intervillous CCMP: 652
-Area: 3897393.2800000007
-Volume: 48150621.18400001
-Porosity: 0.698545968876719
-Number of Terminal Branches: 2944
-Number of Branch points: 2944
-Number of Cycles: 2513
-Fractal Dimension: 2.9248030002530427
-Lacunarity: 0.33857695497797347
+Intervillous CCMP: 1
+Area: 1913224.9600000004
+Volume: 4771387.904000001
+Porosity: 0.010822886252251349
+Number of Terminal Branches: 414
+Number of Branch points: 414
+Number of Cycles: 1
+Fractal Dimension: 2.175285414826414
+Lacunarity: 59.80928723566969
+Surface area to volume ratio: 0.40097870860511786
+Morphological processing complete
