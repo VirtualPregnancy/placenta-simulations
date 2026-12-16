@@ -8,29 +8,17 @@ import copy
 import skimage as sk
 import os
 import placentagen as pg
+from pathlib import Path
+from reproimage.image_operations import binary_fractal_window_series, surface_area, Lacunarity,efficient_largest_ccmp_filter
+from reproimage.utils import cubify
 from matplotlib import pyplot as plt
 
 # FILE I/O parameters
-file_path = os.getcwd() + r'/input/F8-segment.nii.gz' #Path to input file
+#file_path = os.getcwd() + r'/input/F8-segment.nii.gz' #Path to input file
+root = os.getcwd() 
+file_path = Path(root).resolve().parents[0] / "sample-images" / "vessel_bifurcation_mask.nii.gz"#Path to input file
 spacing = [0.8,]*3 #The value in the square brackets is the pixel spacing (isotropic in this example)
 
-def binary_fractal_window_series(img, window_sizes):
-    fractal_dim_series = []
-    n_grid_samples = []
-    for grid_spacing in window_sizes:
-        img_arr = sitk.GetArrayFromImage(img)
-        split_axis = list(img_arr.shape)
-        for n,n_split in enumerate(split_axis):
-            split_axis[n] =  (np.floor(n_split/grid_spacing), n_split%grid_spacing)
-
-        img_arr = img_arr[split_axis[0][1]:, split_axis[1][1]:, split_axis[2][1]:]
-        test_var = cubify(img_arr, [grid_spacing, grid_spacing, grid_spacing])
-
-        sample_window_range = np.mean(test_var, axis=1)
-        count = np.count_nonzero(sample_window_range)
-
-        fractal_dim_series.append(count)
-    return fractal_dim_series
 
 def junction_node_subgraph(graph):
     """
@@ -79,79 +67,6 @@ def junction_node_subgraph(graph):
                     # print(f"not processing node: {node}, with degree: {jgraph.degree[node]}, and neighbors: {list(jgraph.neighbors(node))}")
 
     return jgraph
-
-
-def surface_area(input_im):
-    """
-    :param input_im: sitk.Image
-    :return:
-    """
-    native_size = input_im.GetSize()
-    mirror_image_boundary = sitk.MirrorPadImageFilter()
-    mirror_image_boundary.SetPadLowerBound([1, 1, 1])
-    mirror_image_boundary.SetPadUpperBound([1, 1, 1])
-    padded_im = mirror_image_boundary.Execute(input_im)
-    kernel = sitk.Image([3, 3, 3], sitk.sitkUInt8)
-    kernel[1, 1, 0] = 1
-    kernel[2, 1, 1] = 1
-    kernel[0, 1, 1] = 1
-    kernel[1, 2, 1] = 1
-    kernel[1, 1, 2] = 1
-    kernel[1, 0, 1] = 1
-
-    conv_im = sitk.Convolution(padded_im, kernel)
-    extract_filter = sitk.ExtractImageFilter()
-    extract_filter.SetSize(native_size)
-    extract_filter.SetIndex([1, 1, 1])
-
-    out_im = extract_filter.Execute(conv_im)
-    out_im.CopyInformation(input_im)
-    # print(sitk.GetArrayFromImage(out_im).sum())
-    out_im = out_im * (input_im == 0)
-    area = sitk.GetArrayFromImage(out_im).flatten().sum()
-    area = area * (input_im.GetSpacing()[0] * input_im.GetSpacing()[1])
-
-    return area
-
-def cubify(arr, newshape):
-    oldshape = np.array(arr.shape)
-    repeats = (oldshape / newshape).astype(int)
-    tmpshape = np.column_stack([repeats, newshape]).ravel()
-    order = np.arange(len(tmpshape))
-    order = np.concatenate([order[::2], order[1::2]])
-    # newshape must divide oldshape evenly or else ValueError will be raised
-    return arr.reshape(tmpshape).transpose(order).reshape(-1, np.prod(newshape))
-
-def Lacunarity(img, grid_spacings):
-    lacunarity = []
-    for grid_spacing in grid_spacings:
-        img_arr = sitk.GetArrayFromImage(img)
-
-        split_axis = list(img_arr.shape)
-        for n,n_split in enumerate(split_axis):
-            split_axis[n] =  (np.floor(n_split/grid_spacing), n_split%grid_spacing)
-
-        img_arr = img_arr[split_axis[0][1]:, split_axis[1][1]:, split_axis[2][1]:]
-        test_var = cubify(img_arr, [grid_spacing, grid_spacing, grid_spacing])
-
-        test_var = np.sum(test_var, axis=1)/(grid_spacing**3)
-
-        lacunarity.append(variation(test_var)**2)
-
-        # print(f"The lacunarity for the length-scale of {grid_spacing}, is {variation(test_var)**2}")
-    return lacunarity
-
-def efficient_largest_ccmp_filter(image: sitk.Image):
-    ccmp = sitk.ConnectedComponent(image)
-    stats = sitk.LabelShapeStatisticsImageFilter()
-    stats.Execute(ccmp)
-    label_sizes = []
-    for label in stats.GetLabels():
-        label_sizes.append(stats.GetNumberOfPixels(label))
-    label_max = label_sizes.index(max(label_sizes)) + 1
-    image = ccmp == label_max
-    return image
-
 
 def get_node_degree_set(graph, degreeValue):
     deg = nx.degree(graph)
@@ -248,17 +163,8 @@ def process_file(seg, spacing, export_directory, smoothing_radius = 2, smoothing
     results['Number of Branch points'] = len(degree_one_nodes)
     results['Number of Cycles'] = len(nx.cycle_basis(J_graph))
 
-    y = binary_fractal_window_series(ccmp_villae, grid_spacings)
-    x = grid_spacings
+    results["Fractal Dimension"] = binary_fractal_window_series(ccmp_villae, grid_spacings)
 
-    logx = np.log(x)
-    logy = np.log(y)
-
-    xrange = np.array(np.linspace(x[0], x[-1]))
-    log_xrange = np.log(xrange)
-
-    m, b = np.polyfit(logx, logy, 1)
-    results["Fractal Dimension"] = -1*m
     # Lacunarity
 
     lacunarity_value = Lacunarity(ccmp_villae, grid_spacings)
