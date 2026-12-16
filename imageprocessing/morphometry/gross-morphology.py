@@ -14,7 +14,6 @@ from reproimage.utils import cubify
 from matplotlib import pyplot as plt
 
 # FILE I/O parameters
-#file_path = os.getcwd() + r'/input/F8-segment.nii.gz' #Path to input file
 root = os.getcwd() 
 file_path = Path(root).resolve().parents[0] / "sample-images" / "vessel_bifurcation_mask.nii.gz"#Path to input file
 spacing = [0.8,]*3 #The value in the square brackets is the pixel spacing (isotropic in this example)
